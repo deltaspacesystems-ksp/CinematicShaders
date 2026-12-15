@@ -173,6 +173,10 @@ static struct {
     
     int cachedWidth = 0;
     int cachedHeight = 0;
+    // Each resource group keeps its own size. They used to share cachedWidth/cachedHeight, so after a window resize
+    // EnsureComputeResources updated them and the filter and intermediate textures stayed at the old size (ghosts).
+    int filterWidth = 0, filterHeight = 0;
+    int intermediateWidth = 0, intermediateHeight = 0;
 
     DXGI_FORMAT cachedIntermediateFormat = DXGI_FORMAT_UNKNOWN;
     
@@ -276,7 +280,7 @@ static void InitializeFilterResources(ID3D11Device* device, int width, int heigh
 {
     // Verify resources exist and match current dimensions before reuse
     if (g_GTAOState.filteredAOTexture && g_GTAOState.filteredAOUAV && 
-        g_GTAOState.cachedWidth == width && g_GTAOState.cachedHeight == height)
+        g_GTAOState.filterWidth == width && g_GTAOState.filterHeight == height)
         return; // Already valid
     
     // Cleanup old if resizing (and nullify to prevent dangling pointers)
@@ -366,8 +370,8 @@ static void InitializeFilterResources(ID3D11Device* device, int width, int heigh
         LogToFile("[GTAO] Failed to create filter constant buffer (0x%08X)", hr);
     }
     
-    g_GTAOState.cachedWidth = width;
-    g_GTAOState.cachedHeight = height;
+    g_GTAOState.filterWidth = width;
+    g_GTAOState.filterHeight = height;
 }
 
 static void InitializeBlueNoiseResources(ID3D11Device* device)
@@ -538,8 +542,8 @@ static void InitializeOutputStates(ID3D11Device* device)
 static void EnsureIntermediateTexture(ID3D11Device* device, DXGI_FORMAT format, int width, int height)
 {
 if (g_GTAOState.intermediateTexture && 
-    g_GTAOState.cachedWidth == width && 
-    g_GTAOState.cachedHeight == height &&
+    g_GTAOState.intermediateWidth == width && 
+    g_GTAOState.intermediateHeight == height &&
     g_GTAOState.cachedIntermediateFormat == format)
     return;
     
@@ -601,6 +605,8 @@ if (g_GTAOState.intermediateTexture &&
         g_GTAOState.intermediateTexture = nullptr;
     }
     g_GTAOState.cachedIntermediateFormat = format;
+    g_GTAOState.intermediateWidth = width;
+    g_GTAOState.intermediateHeight = height;
 }
 
 extern "C" __declspec(dllexport)
@@ -1251,4 +1257,6 @@ void CR_GTAOShutdown()
     g_GTAOState.cachedWidth = 0;
     g_GTAOState.cachedHeight = 0;
     g_GTAOState.cachedIntermediateFormat = DXGI_FORMAT_UNKNOWN;
+    g_GTAOState.filterWidth = g_GTAOState.filterHeight = 0;
+    g_GTAOState.intermediateWidth = g_GTAOState.intermediateHeight = 0;
 }
